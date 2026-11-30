@@ -283,8 +283,8 @@ export function WelcomeScreen() {
             {GA_ID !== '' && (
               <p class="flow-note welcome-small" data-testid="welcome-stats">
                 {t(
-                  '遊戲會送出匿名的使用統計（玩到哪裡、答對幾題），不含錄音和個人資料；可以在「設定 → 說明」關掉。',
-                  'The game sends anonymous usage statistics (how far you got, how many you got right), never recordings or personal data. You can turn this off in Settings > Help.',
+                  '遊戲會送出匿名的使用統計（玩到哪裡、答對幾題、登入有沒有成功），不含錄音和個人資料；可以在「設定 → 說明」關掉。',
+                  'The game sends anonymous usage statistics (how far you got, how many you got right, whether signing in worked), never recordings or personal data. You can turn this off in Settings > Help.',
                 )}
               </p>
             )}

@@ -3,6 +3,7 @@ import { playMusic } from '../audio/music';
 import { playSfx } from '../audio/sfx';
 import { actName } from '../content/titles';
 import { appStore, currentNow } from '../core/appState';
+import { daysSinceSync } from '../core/cloudLink';
 import { t } from '../core/i18n';
 import { dateKey, type DayRecord } from '../core/save';
 import { backupReminder, daysSinceExport } from '../core/saveCode';
@@ -84,7 +85,10 @@ export function ProgressScreen() {
   const days = recentDays(save, now, CHART_DAYS);
   const top = Math.max(1, ...days.map((d) => d.record.tasks));
   const shown = days.find((d) => d.date === picked) ?? days[days.length - 1];
-  const reminder = backupReminder(save, daysSinceExport(browserStorage(), now));
+  // A cloud sync is a backup too: the more recent of the two counts.
+  const backups = [daysSinceExport(browserStorage(), now), daysSinceSync(browserStorage(), now)];
+  const backupDays = backups.filter((d) => d !== null);
+  const reminder = backupReminder(save, backupDays.length ? Math.min(...backupDays) : null);
 
   return (
     <div class="flow" data-testid="progress">

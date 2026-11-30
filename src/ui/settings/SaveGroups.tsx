@@ -12,6 +12,8 @@ import {
   resetProgress,
   restoreBackup,
 } from '../../core/appState';
+import { CLOUD_ON, cloud } from '../../core/cloud';
+import { readLink } from '../../core/cloudLink';
 import {
   CODE_ERRORS,
   MAX_CODE_CHARS,
@@ -39,6 +41,15 @@ const MODES: { mode: ImportMode; label: [zh: string, en: string] }[] = [
  */
 type Message = () => string;
 const NO_MESSAGE: Message = () => '';
+
+/** Signed in, replacing the progress here replaces it everywhere: said before the second press. */
+const cloudWarning = (): string =>
+  CLOUD_ON && readLink(browserStorage())?.on
+    ? t(
+        '已登入雲端存檔：雲端和其他登入的裝置也會一起換掉。',
+        ' You are signed in: the cloud save and your other devices will change too.',
+      )
+    : '';
 
 /** 「上次匯出：3 天前」 */
 function lastExportText(days: number | null): string {
@@ -149,11 +160,12 @@ export function SaveGroup() {
     }
     if (mode === 'replace' && !confirming) {
       setConfirming(true);
-      setStatus(() =>
-        t(
-          '完全取代會蓋掉這台裝置現在的進度。確定的話，再按一次「確定取代」。',
-          'Replace all overwrites the progress on this device. If you\'re sure, press "Confirm replace".',
-        ),
+      setStatus(
+        () =>
+          t(
+            '完全取代會蓋掉這台裝置現在的進度。確定的話，再按一次「確定取代」。',
+            'Replace all overwrites the progress on this device. If you\'re sure, press "Confirm replace".',
+          ) + cloudWarning(),
       );
       return;
     }
@@ -295,6 +307,7 @@ export function ResetGroup() {
   const setStatus = (say: Message) => setStatusBox({ say });
   // Re-read on every save change: a 完全取代 import in 存檔 also leaves a backup.
   useStore(appStore);
+  useStore(cloud.store);
   const backup = hasBackup();
   const press = (what: 'reset' | 'restore') => {
     playSfx('click');
@@ -337,6 +350,7 @@ export function ResetGroup() {
                 '從頭開始玩。想留著現在的進度，先在「存檔」複製或下載存檔。',
                 'Start over from the beginning. To keep your progress, copy or download it in "Save" first.',
               )}
+        {armed && cloudWarning()}
       </p>
       <div class="settings-actions">
         <button

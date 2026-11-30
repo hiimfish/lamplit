@@ -1,0 +1,161 @@
+/*
+ * Google's sign-in button, light theme, by its branding guidelines: white, a 1px #747775 rim,
+ * #1f1f1f words at 14/20 in Roboto Medium, the 20px logo, 12px at the sides and 10px between.
+ * Its sizes are plain px on purpose: it does not follow the game's pixel grid or font.
+ */
+.title-sign-in {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  min-height: 40px;
+}
+
+.google-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-sizing: border-box;
+  height: 40px;
+  margin: 0;
+  padding: 0 12px;
+  font-family: Roboto, Arial, 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0.25px;
+  white-space: nowrap;
+  color: #1f1f1f;
+  background: #fff;
+  border: 1px solid #747775;
+  border-radius: 4px;
+  cursor: pointer;
+  -webkit-font-smoothing: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.google-logo {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.google-button:disabled {
+  cursor: default;
+}
+
+.google-button:disabled > * {
+  opacity: 0.38;
+}
+
+@media (hover: hover) {
+  .google-button:hover:not(:disabled) {
+    background: #f2f2f2;
+  }
+}
+
+.google-button:active:not(:disabled) {
+  background: #e3e3e3;
+}
+
+.google-button:focus-visible {
+  outline: 3px solid #0b57d0;
+  outline-offset: 2px;
+}
+
+.title-account,
+.title-sign-in-error {
+  margin: 0;
+  padding: var(--px) calc(4 * var(--px));
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.title-account {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Laid over the space above the slot, so an error does not move the screen. */
+.title-sign-in-error {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  z-index: 1;
+  width: max-content;
+  max-width: calc(100vw - 16 * var(--px));
+  border: var(--px) solid var(--ink);
+  transform: translateX(-50%);
+}
+
+.title-sign-in-error:empty {
+  display: none;
+}
+
+.account-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(8 * var(--px));
+  background: rgb(0 0 0 / 60%);
+}
+
+.account-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: calc(4 * var(--px));
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(220 * var(--px));
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+/*
+ * A phone held sideways is short: up in the sky under the name plate, so the start key stays
+ * at the bottom and the café between them stays clear. An error goes below it there, off the
+ * name plate.
+ */
+@media not all and (hover: hover) and (pointer: fine) {
+  :root[data-orientation='landscape'] .title-sign-in {
+    order: 1;
+  }
+
+  :root[data-orientation='landscape'] .title-start {
+    order: 2;
+  }
+
+  :root[data-orientation='landscape'] .title-start ~ .model-loader,
+  :root[data-orientation='landscape'] .title-notice {
+    order: 3;
+  }
+
+  :root[data-orientation='landscape'] .title-sign-in-error {
+    top: 100%;
+    bottom: auto;
+  }
+}
+
+/*
+ * On a computer it is under the start key (2026-11-30, the user's call), close to it so the
+ * key rises as little as possible over the café. An error goes beside it, off the start key.
+ */
+@media (hover: hover) and (pointer: fine) {
+  :root[data-orientation='landscape'] .title-sign-in {
+    margin-top: calc(-7 * var(--px));
+  }
+
+  :root[data-orientation='landscape'] .title-sign-in-error {
+    top: 50%;
+    bottom: auto;
+    left: calc(100% + 4 * var(--px));
+    max-width: 30vw;
+    transform: translateY(-50%);
+  }
+}

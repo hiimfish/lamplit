@@ -103,6 +103,8 @@ tests/              Vitest 測試
 | `lamplit.save.v1.corrupt`     | 讀不懂的存檔原文（只留第一份，不會覆蓋）                  |
 | `lamplit.save.v1.pre-import`  | 匯入存檔代碼之前的存檔原文                                |
 | `lamplit.lastExport`          | 上次複製或下載存檔代碼的時間（ISO）                       |
+| `lamplit.cloud.v1`            | 雲端存檔：帳號代號、是否登入、上次同步的狀態              |
+| `lamplit.saveGeneration`      | 進度被整份換掉時會變，讓其他分頁直接換新、不合併          |
 | `lamplit.migrated`            | 舊鍵都搬完了                                              |
 
 **舊鍵搬家**：`src/core/boot.ts` 是 `main.tsx` 第一個載入的模組，在讀存檔和設定之前執行 `migrateStorageKeys`。舊鍵（`pixel-english-town.save.v1`、`.debug`、`pixel-english-town.settings.v1`、`english-learn.recognitionNoteSeen`）如果新鍵還沒有，就複製過去、讀回比對一樣才刪舊鍵；新鍵已經有就保留新鍵、刪舊鍵。任何一步失敗就留著舊鍵，下次啟動再試；全部搬完才寫 `lamplit.migrated`。
@@ -139,6 +141,34 @@ tests/              Vitest 測試
 - 開兩個分頁時：另一個分頁寫入會讓這個分頁重新讀取；寫入前若發現被別的分頁改過，會合併（卡片取較新的、星星取較高的、金幣取較多的）。新欄位的合併規則：跟著說取分數較高的一次（同分取句數較多的）；最常錯的次數取較大的，每天仍最多 60 個標籤；結業考取 `attempts` 較多的、分數取日期較晚的那一次、`seen` 取較大的次數；校正取配對次數較多的那份；進行中的一場取完成段數較多的那份（同一場才比）；`grammarSeen` 每題取時間較晚的那筆；每日和 `history` 的數字（含 `grammar`）取較大的。
 - 匯出／匯入存檔代碼的函式已寫好，還沒有介面。
 
+## 雲端存檔
+
+2026-11-30。選用功能：用 Google 登入（Firebase Authentication），進度存到 Firestore，換裝置可以接著玩。localStorage 仍是主要存檔，不登入或連不上都能照常玩。`src/core/cloudConfig.ts` 有任何一格空白，或網址有 `?debugDate` 時，整個功能關閉，也不會下載 Firebase。功能開啟時，開始畫面會在背景下載 Firebase（gzip 後約 61 KB），登入視窗才能在點下去的當下打開，不會被手機瀏覽器擋住。
+
+| 檔案                        | 做什麼                                                    |
+| --------------------------- | --------------------------------------------------------- |
+| `src/core/cloudConfig.ts`   | Firebase 網頁應用程式的設定（公開資料，不是密鑰）         |
+| `src/core/cloudPlan.ts`     | 決定一次同步要合併、取代還是不動（純函式）                |
+| `src/core/cloudSync.ts`     | 什麼時候同步、登入狀態、錯誤；只認得 `CloudBackend` 介面  |
+| `src/core/cloudFirebase.ts` | 用 Firebase 實作 `CloudBackend`；換服務商只改這個檔和設定 |
+| `src/core/cloudLink.ts`     | 這台裝置記得的同步狀態（`lamplit.cloud.v1`）              |
+| `src/core/cloud.ts`         | 接上遊戲和頁面事件                                        |
+| `firestore.rules`           | 安全規則：每個人只能讀、寫、刪自己的 `saves/{uid}`        |
+
+- **文件**：`saves/{uid}` = `{ epoch, code, updatedAt }`。`code` 就是存檔代碼，最長 1,000,000 字元。讀不出來、版本太新或太大時顯示錯誤，不會覆蓋雲端。讀和寫在同一個 transaction 裡，沒有變化就不寫。
+- **時機**：登入時；玩過之後回到開始畫面、小鎮或結算畫面時；在這些畫面上有變化後 30 秒；頁面切到背景時；在開始畫面或小鎮切回來或恢復連線時（至少隔 60 秒）。雲端的變化只在開始畫面或小鎮套用。
+- **合併**：用 `mergeSaves`。路線和進行中的結業考跟上次同步時（`base`）比：只有一邊改過就用那一邊，兩邊都改過用這台的。第一次同步以雲端的路線為準；進行中的結業考如果兩邊不同場，也用雲端的。金幣取較多的一邊，不會相加。
+- **整份換掉**（重置、完全取代、還原）：`epoch` 加 1。其他裝置看到較大的 `epoch` 就直接換成雲端的進度，不合併，原本的進度留作備份（`lamplit.save.v1.pre-import`）。離線時換掉的，連上後再送。登入過期（不是玩家按登出）後重置不影響雲端，這台裝置會忘記原本的帳號，再登入就把雲端的進度拿回來。
+- **先問再寫**（`phase: 'choose'`，`question`）：第一次登入時，裝置上有進度（`hasProgress`；只選過路線不算）就先讀雲端、什麼都不寫，再問玩家。雲端也有進度是 `merge`（合併／只用雲端的），沒有是 `upload`（存到這個帳號／從頭開始）；裝置上的進度屬於另一個帳號是 `account`（合併／只用這個帳號的）。選不用這台的進度時，先留作備份。做不到（例如離線）就停在詢問，不會改任何東西。裝置上沒有進度就直接同步，不問。
+- **登出**：先確認全部上傳（最多等 15 秒），再登出，然後清掉這台裝置的進度、備份、上次匯出的時間和 `lamplit.cloud.v1`（設定不變，也不會傳到雲端）。上傳不了就不登出也不清除（`unsent`）。備份裡有雲端沒有的進度（`backupAtRisk`）時，先問要不要下載備份；這在上傳之後才檢查，因為同步可能產生新的備份。還沒回答上面的問題，或還沒同步過就登出，不清除。登出的同時另一個分頁有新進度，也不清除（`kept`）。登入過期不會清除；同一個帳號再登入時會照一般規則合併。
+
+**設定 Firebase**（做一次，用免費的 Spark 方案，不用綁卡）：
+
+1. 在 Firebase console 建立專案，再新增一個網頁應用程式，把 `apiKey`、`authDomain`、`projectId`、`appId` 填進 `cloudConfig.ts`。
+2. Authentication → 登入方式：啟用 Google。授權網域加上 `hiimfish.github.io`；要在本機測試就再加 `localhost`。
+3. 建立 Firestore 資料庫（標準版、`(default)`、正式環境模式；位置之後不能改）。
+4. 把 `firestore.rules` 的內容貼到 Firestore 的「規則」並發布。之後改了這個檔，也要再發布一次；部署網站不會更新規則。
+
 ## 使用統計
 
 2026-11-26。用 Google Analytics 4 看玩家的使用狀況，程式在 `src/core/analytics.ts`（送出）和 `src/core/analyticsWatch.ts`（決定送什麼）。
@@ -158,6 +188,7 @@ tests/              Vitest 測試
 | `route_change`、`ui_lang_change`                          | 換路線、換介面語言             | `route`、`ui_lang`                                                 |
 | `pron_model`                                              | 開始畫面的發音模型載入完或失敗 | `result`、`cached`、`seconds`                                      |
 
+- **Google 登入**（2026-11-30，`cloud.ts` 的 `trackSignIn`）：每按一次登入送一次 `sign_in_start`，有結果時再送一次 `login`（成功）、`sign_in_cancel`（`reason`：`closed` 關掉視窗、`replaced` 又按了一次、`declined` 在 Google 按了拒絕）或 `sign_in_error`（`code`：錯誤代碼）。不送信箱、UID 和錯誤訊息。`sign_in_start` 減掉其他三種，大約就是沒有結果的登入（例如關掉了整個網頁）；事件可能漏送，所以只是估計。重新打開遊戲時自動恢復的登入不算。
 - **使用者屬性**：`level`（第一次的問題選的程度，沒選是 `unset`）、`ui_lang`、`text_size`、`route`、`installed`（是不是加到主畫面）。要在 GA4 的報表裡用參數或屬性分組，得先在 GA4 後台把它們登記成自訂維度。
 
 ## 安全

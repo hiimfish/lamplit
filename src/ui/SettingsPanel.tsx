@@ -4,10 +4,12 @@ import { playSfx } from '../audio/sfx';
 import type { VoiceMode } from '../audio/voices';
 import { GA_ID } from '../core/analytics';
 import { appStore } from '../core/appState';
+import { CLOUD_ON } from '../core/cloud';
 import { settingsStore, type Settings, type TextSize, DEV_TOOLS } from '../core/settings';
 import { isEnglish, t } from '../core/i18n';
 import { useStore } from '../core/store';
 import { KeyCap } from './KeyCap';
+import { CloudGroup } from './settings/CloudGroup';
 import { RouteGroup } from './settings/RouteGroup';
 import { ResetGroup, SaveGroup } from './settings/SaveGroups';
 import './settings.css';
@@ -427,7 +429,10 @@ export function SettingsPanel({ onClose, onHowTo }: { onClose: () => void; onHow
     ) : section === 'route' ? (
       <RouteGroup escRef={sectionEsc} />
     ) : section === 'save' ? (
-      <SaveGroup />
+      <>
+        {CLOUD_ON && <CloudGroup />}
+        <SaveGroup />
+      </>
     ) : section === 'reset' ? (
       <ResetGroup />
     ) : section === 'help' ? (
@@ -457,8 +462,8 @@ export function SettingsPanel({ onClose, onHowTo }: { onClose: () => void; onHow
             />
             <p class="settings-note">
               {t(
-                '用 Google Analytics 記錄玩到哪裡、答對幾題，幫助改進遊戲；不含錄音和個人資料。關掉就不再送出。',
-                'Google Analytics records how far you got and how many you got right, to help improve the game; never recordings or personal data. Off sends nothing more.',
+                '用 Google Analytics 記錄玩到哪裡、答對幾題、登入有沒有成功，幫助改進遊戲；不含錄音和個人資料。關掉就不再送出。',
+                'Google Analytics records how far you got, how many you got right and whether signing in worked, to help improve the game; never recordings or personal data. Off sends nothing more.',
               )}
             </p>
           </>

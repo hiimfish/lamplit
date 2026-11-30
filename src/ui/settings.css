@@ -368,6 +368,10 @@
   outline-offset: var(--px);
 }
 
+.settings-cloud-choices {
+  flex-direction: column;
+}
+
 .settings-save .settings-note:empty {
   display: none;
 }

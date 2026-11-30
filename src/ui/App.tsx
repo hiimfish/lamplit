@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { playChime, unlockAudio } from '../audio/audioContext';
+import { cloud } from '../core/cloud';
 import { appStore, setDayStamp } from '../core/appState';
 import { isEnglish, t } from '../core/i18n';
 import { recordToday } from '../core/save';
@@ -25,6 +26,7 @@ import { UpdateBanner } from './UpdateBanner';
 import { ReviewScreen } from './ReviewScreen';
 import { SprintScreen } from './SprintScreen';
 import { TaskScreen } from './TaskScreen';
+import { AccountDialog, TitleSignIn, useFirstSync } from './TitleSignIn';
 import { TOWN, TownScreen } from './TownScreen';
 import { useFullScreen } from './useFullScreen';
 import { WelcomeScreen } from './WelcomeScreen';
@@ -59,7 +61,14 @@ function TitleScreen() {
   const target = continueTarget(TOWN, save, undefined, devUnlockAll(settings));
   const resume = played || (save.skipTo ?? 0) > 0;
   const into = target && (played || settings.seenIntro) ? target : undefined;
+  // Signed in to another account: the question opens by itself, and 稍後再選 puts it away.
+  const { phase } = useStore(cloud.store);
+  const [later, setLater] = useState(false);
+  useEffect(() => setLater(false), [phase]);
+  const choosing = phase === 'choose' && !later;
+  const firstSync = useFirstSync();
   const start = () => {
+    if (firstSync || choosing) return;
     // Must run inside the tap handler so the browser allows sound afterwards.
     unlockAudio();
     playChime();
@@ -75,42 +84,50 @@ function TitleScreen() {
   // A key press is a user gesture too, so Enter or Space can unlock sound and start.
   useKeys(open ? { Enter: start, Space: start } : {});
   return (
-    <div class="screen title-screen">
-      <div class="title-block">
-        <h1 class="title" lang="en">
-          Lamplit
-        </h1>
-        <p class="subtitle">{t('英語學習', 'Learn English')}</p>
+    <>
+      <div class="screen title-screen" inert={choosing}>
+        <div class="title-block">
+          <h1 class="title" lang="en">
+            Lamplit
+          </h1>
+          <p class="subtitle">{t('英語學習', 'Learn English')}</p>
+        </div>
+        {/*
+         * The start key keeps its place while the model loads (hidden, the bar laid over it),
+         * so nothing on the screen moves when the bar turns into the key.
+         */}
+        <div class="title-start">
+          <button
+            class="pixel-button primary blink"
+            onClick={start}
+            disabled={!open}
+            aria-hidden={!open}
+            tabIndex={open ? undefined : -1}
+            data-testid="start"
+          >
+            {firstSync
+              ? t('同步中…', 'Syncing…')
+              : resume
+                ? t('點一下繼續', 'Tap to continue')
+                : t('點一下開始', 'Tap to start')}
+            <KeyCap k="Enter" />
+          </button>
+          {!open && <ModelLoader />}
+        </div>
+        {open && preloadStore.get().phase === 'failed' && <ModelLoader />}
+        <TitleSignIn onChoose={() => setLater(false)} />
+        <footer class="title-notice" data-testid="title-notice">
+          {!isEnglish() && (
+            <p>TOEIC®（多益）是 ETS 的註冊商標。本遊戲與 ETS 無關，未經 ETS 認可或贊助。</p>
+          )}
+          <p lang="en">
+            TOEIC is a registered trademark of ETS. This product is not endorsed or approved by ETS.
+          </p>
+          <p>© 2026 Fish · MIT License</p>
+        </footer>
       </div>
-      {/*
-       * The start key keeps its place while the model loads (hidden, the bar laid over it),
-       * so nothing on the screen moves when the bar turns into the key.
-       */}
-      <div class="title-start">
-        <button
-          class="pixel-button primary blink"
-          onClick={start}
-          disabled={!open}
-          aria-hidden={!open}
-          tabIndex={open ? undefined : -1}
-          data-testid="start"
-        >
-          {resume ? t('點一下繼續', 'Tap to continue') : t('點一下開始', 'Tap to start')}
-          <KeyCap k="Enter" />
-        </button>
-        {!open && <ModelLoader />}
-      </div>
-      {open && preloadStore.get().phase === 'failed' && <ModelLoader />}
-      <footer class="title-notice" data-testid="title-notice">
-        {!isEnglish() && (
-          <p>TOEIC®（多益）是 ETS 的註冊商標。本遊戲與 ETS 無關，未經 ETS 認可或贊助。</p>
-        )}
-        <p lang="en">
-          TOEIC is a registered trademark of ETS. This product is not endorsed or approved by ETS.
-        </p>
-        <p>© 2026 Fish · MIT License</p>
-      </footer>
-    </div>
+      {choosing && <AccountDialog onClose={() => setLater(true)} />}
+    </>
   );
 }
 

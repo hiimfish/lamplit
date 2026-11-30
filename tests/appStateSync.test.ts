@@ -115,6 +115,86 @@ describe('resetProgress (設定 → 重置進度)', () => {
   });
 });
 
+describe('a save replaced in another tab', () => {
+  const GENERATION = 'lamplit.saveGeneration';
+
+  it('is taken as it is, so a reset there is not undone here', () => {
+    app.commitSave(withCoins(30, ['here']));
+    data.set(GENERATION, 'reset-in-another-tab');
+    data.set(SAVE_KEY, JSON.stringify(withCoins(0)));
+    onStorage({ key: SAVE_KEY });
+    expect(app.appStore.get().save.cards).toEqual({});
+    // Only that once: what the other tab does next merges again.
+    app.commitSave(withCoins(1, ['mine']));
+    data.set(SAVE_KEY, JSON.stringify(withCoins(2, ['theirs'])));
+    onStorage({ key: SAVE_KEY });
+    expect(Object.keys(app.appStore.get().save.cards).sort()).toEqual(['mine', 'theirs']);
+  });
+
+  it('also wins over a commit made before the storage event came', () => {
+    app.commitSave(withCoins(30, ['here']));
+    data.set(GENERATION, 'reset-just-now');
+    data.set(SAVE_KEY, JSON.stringify(withCoins(0)));
+    app.commitSave(withCoins(31, ['here']));
+    expect(app.appStore.get().save.cards).toEqual({});
+  });
+});
+
+describe('雲端存檔 and replaced progress', () => {
+  const LINK = 'lamplit.cloud.v1';
+  const link = { uid: 'a', on: true, epoch: 2 };
+  const stored = () => JSON.parse(data.get(LINK) ?? 'null');
+
+  it('a reset, a 完全取代 and a restore are each noted for the cloud', () => {
+    const actions = [
+      () => app.resetProgress(),
+      () => app.applyImport(withCoins(5), undefined, 'replace'),
+      () => app.restoreBackup(),
+    ];
+    for (const action of actions) {
+      data.set(LINK, JSON.stringify(link));
+      action();
+      expect(stored().replace).toEqual(expect.any(String));
+    }
+  });
+
+  it('a merge, or a save that came from the cloud, is not', () => {
+    data.set(LINK, JSON.stringify(link));
+    app.commitSave(withCoins(30, ['here']));
+    app.applyImport(withCoins(5), undefined, 'merge');
+    const before = data.get(SAVE_KEY);
+    app.replaceFromCloud(withCoins(7, ['cloud']));
+    expect(stored().replace).toBeUndefined();
+    expect(Object.keys(app.appStore.get().save.cards)).toEqual(['cloud']);
+    expect(data.get('lamplit.save.v1.pre-import')).toBe(before);
+  });
+});
+
+describe('signing out of 雲端存檔', () => {
+  it('empties the save, the backup and the last export, but is not a reset for the cloud', () => {
+    app.commitSave(withCoins(30, ['here']));
+    app.resetProgress();
+    app.commitSave(withCoins(5, ['mine']));
+    data.set('lamplit.lastExport', now.toISOString());
+    data.set('lamplit.cloud.v1', JSON.stringify({ uid: 'a', on: true, epoch: 2 }));
+    app.clearAfterSignOut();
+    expect(app.appStore.get().save.cards).toEqual({});
+    expect(JSON.parse(data.get(SAVE_KEY)!).coins).toBe(0);
+    expect(app.hasBackup()).toBe(false);
+    expect(data.has('lamplit.lastExport')).toBe(false);
+    expect(JSON.parse(data.get('lamplit.cloud.v1')!).replace).toBeUndefined();
+  });
+
+  it('warns only about a backup with progress the save does not have', () => {
+    expect(app.backupAtRisk()).toBeNull();
+    app.commitSave(withCoins(30, ['here']));
+    app.resetProgress();
+    expect(Object.keys(app.backupAtRisk()!.save.cards)).toEqual(['here']);
+    app.commitSave(withCoins(30, ['here', 'more']));
+    expect(app.backupAtRisk()).toBeNull();
+  });
+});
+
 describe('restoreBackup (設定 → 還原上一次的進度)', () => {
   it('has nothing to restore on a fresh device', () => {
     expect(app.hasBackup()).toBe(false);

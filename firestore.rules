@@ -1,0 +1,25 @@
+rules_version = '2';
+
+// 雲端存檔 (src/core/cloudSync.ts): one document per player, saves/{uid}, which only that
+// player can read, write or delete. Everything else is closed.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /saves/{uid} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      // The size limit is MAX_CLOUD_CODE in src/core/cloudPlan.ts.
+      function isSave() {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['epoch', 'code', 'updatedAt'])
+          && data.epoch is int && data.epoch >= 1
+          && data.code is string && data.code.size() <= 1000000
+          && data.updatedAt == request.time;
+      }
+      allow get, delete: if isOwner();
+      allow create: if isOwner() && isSave();
+      // A stale device can never put back progress from before a reset.
+      allow update: if isOwner() && isSave() && request.resource.data.epoch >= resource.data.epoch;
+    }
+  }
+}

@@ -3,6 +3,7 @@ import './core/boot';
 import { render } from 'preact';
 import { startAnalytics } from './core/analyticsWatch';
 import { appStore, remeasureLayout } from './core/appState';
+import { startCloud } from './core/cloud';
 import { lockZoom } from './core/noZoom';
 import { watchForUpdates } from './core/update';
 import { applyGameLayout, createGame } from './game/createGame';
@@ -37,6 +38,8 @@ lockZoom();
 watchForUpdates(() => ['title', 'town'].includes(appStore.get().screen));
 // 匿名使用統計: sends nothing until a GA id is set (src/core/analytics.ts).
 startAnalytics();
+// 雲端存檔: does nothing until src/core/cloudConfig.ts is filled in.
+startCloud();
 if (import.meta.env.DEV) {
   // Handy for poking at the game from the browser console while developing.
   (window as unknown as { __game?: unknown }).__game = game;

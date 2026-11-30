@@ -14,6 +14,10 @@ export const STORAGE_KEYS = {
   preImportSave: 'lamplit.save.v1.pre-import',
   /** ISO time of the last copy or download of the save code. */
   lastExport: 'lamplit.lastExport',
+  /** This device's link to its cloud save (cloudLink.ts). */
+  cloudLink: 'lamplit.cloud.v1',
+  /** Changes when the save is replaced, so other tabs take the new one without merging. */
+  saveGeneration: 'lamplit.saveGeneration',
   /** Set once every old key has been moved. */
   migrated: 'lamplit.migrated',
 } as const;
