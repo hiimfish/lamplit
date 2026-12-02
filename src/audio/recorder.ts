@@ -119,10 +119,32 @@ export interface RecordingHandle {
   stop(): Promise<Blob>;
 }
 
+/**
+ * Safari's audio session (iOS 16.4+). Once the microphone has been used, iOS keeps the
+ * page in play-and-record (call audio: sound from the earpiece, the phone in "call mode")
+ * even after the tracks stop, as long as the page keeps playing sound. Setting the type
+ * back once the microphone is closed returns it to normal playback.
+ */
+type AudioSessionType =
+  'auto' | 'playback' | 'transient' | 'transient-solo' | 'ambient' | 'play-and-record';
+
+function setAudioSession(type: AudioSessionType): void {
+  if (typeof navigator === 'undefined') return;
+  const session = (navigator as { audioSession?: { type: AudioSessionType } }).audioSession;
+  if (!session) return;
+  try {
+    session.type = type;
+  } catch {
+    // Older Safari or a type it rejects: leave the session as it is.
+  }
+}
+
 /** Asks for the microphone. Rejects with a RecorderError. */
 export async function openMicrophone(): Promise<MediaStream> {
   const unsupported = checkSupport();
   if (unsupported) throw new RecorderError(unsupported);
+  // Back to 'auto' (closeMicrophone set 'ambient'), so Safari may switch to recording.
+  setAudioSession('auto');
   try {
     return await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch (error) {
@@ -130,9 +152,12 @@ export async function openMicrophone(): Promise<MediaStream> {
   }
 }
 
-/** Stops every track of a microphone stream. */
+/** Stops every track of a microphone stream and leaves iOS call mode. */
 export function closeMicrophone(stream: MediaStream): void {
   stream.getTracks().forEach((t) => t.stop());
+  // 'ambient' is what Safari picks for Web Audio before any microphone use: it follows the
+  // silent switch and mixes with other apps' audio, as the game did before 說說看.
+  setAudioSession('ambient');
 }
 
 /** Opens the microphone and records until stop(), which also releases it. */

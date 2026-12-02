@@ -31,7 +31,7 @@ export interface PronDeps {
   attempt: (target: string, onScoring: () => void) => ScoredAttempt;
   /** Silences the model clip before the microphone opens. */
   beforeRecord: () => void;
-  /** Frees the microphone (question finished, unmount). */
+  /** Frees the microphone (each try scored, question finished, unmount). */
   release: () => void;
 }
 
@@ -129,7 +129,12 @@ export class PronController {
     } catch (error) {
       if (!this.stale(mine)) this.set({ status: 'idle', message: errorMessage(error) });
     } finally {
-      if (this.current === attempt) this.current = null;
+      // The try is over: free the microphone now rather than at 下一步, so iOS leaves call
+      // mode as soon as the score shows (a new try opens it again). abort() releases itself.
+      if (this.current === attempt) {
+        this.current = null;
+        this.deps.release();
+      }
     }
   }
 

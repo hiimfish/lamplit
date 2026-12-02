@@ -90,6 +90,16 @@ describe('PronController (說說看)', () => {
     expect(t.controller.getState()).toMatchObject({ status: 'idle', score: RESULT, message: null });
   });
 
+  it('frees the microphone as soon as a try is scored (iOS leaves call mode)', async () => {
+    const t = setup(true);
+    void t.controller.press('hi');
+    await flush();
+    expect(t.deps.release).not.toHaveBeenCalled();
+    t.tries[0]!.result.resolve(RESULT);
+    await flush();
+    expect(t.deps.release).toHaveBeenCalledTimes(1);
+  });
+
   it('a second press while recording ends the recording early', async () => {
     const t = setup(true);
     void t.controller.press('hi');
@@ -162,6 +172,7 @@ describe('PronController (說說看)', () => {
     t.tries[0]!.result.resolve(RESULT);
     await flush();
     expect(t.controller.getState().score).toBeNull();
+    expect(t.deps.release).toHaveBeenCalledTimes(1);
   });
 
   it('after dispose nothing changes state', async () => {
